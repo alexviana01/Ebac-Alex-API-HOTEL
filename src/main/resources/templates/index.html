@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abrigo de Cães</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1, h2 { color: #333; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        form { margin-bottom: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        label { display: block; margin-bottom: 5px; }
+        input[type="text"], input[type="number"], input[type="date"], textarea {
+            width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box;
+        }
+        button { padding: 10px 15px; color: white; border: none; cursor: pointer; border-radius: 4px; margin-right: 5px; }
+        .btn-salvar { background-color: #28a745; }
+        .btn-salvar:hover { background-color: #218838; }
+        .btn-adotar { background-color: #007bff; }
+        .btn-adotar:hover { background-color: #0069d9; }
+        .btn-editar { background-color: #ffc107; }
+        .btn-editar:hover { background-color: #e0a800; }
+        .btn-excluir { background-color: #dc3545; }
+        .btn-excluir:hover { background-color: #c82333; }
+        .btn-cancelar { background-color: #6c757d; }
+        .btn-cancelar:hover { background-color: #5a6268; }
+        .container { max-width: 900px; margin: auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Sistema de Gerenciamento do Abrigo de Cães</h1>
+
+    <form id="cadastroForm">
+        <h2 id="form-title">Cadastrar Novo Animal</h2>
+        <input type="hidden" id="animalId">
+
+        <label for="nomeProvisorio">Nome Provisório:</label>
+        <input type="text" id="nomeProvisorio" required>
+
+        <label for="idadeEstimada">Idade Estimada:</label>
+        <input type="number" id="idadeEstimada" required>
+
+        <label for="raca">Raça:</label>
+        <input type="text" id="raca" required>
+
+        <label for="dataEntrada">Data de Entrada:</label>
+        <input type="date" id="dataEntrada" required>
+
+        <label for="porte">Porte (Pequeno, Médio, Grande):</label>
+        <input type="text" id="porte" required>
+
+        <label for="condicoesChegada">Condições em que Chegou:</label>
+        <textarea id="condicoesChegada" rows="3" required></textarea>
+
+        <label for="nomeRecebedor">Nome de Quem Recebeu:</label>
+        <input type="text" id="nomeRecebedor" required>
+
+        <button type="submit" id="btn-salvar" class="btn-salvar">Cadastrar</button>
+        <button type="button" id="btn-cancelar" class="btn-cancelar" style="display:none;">Cancelar Edição</button>
+    </form>
+
+    <h2>Animais Para Adoção</h2>
+    <table id="naoAdotadosTable">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Idade</th>
+                <th>Raça</th>
+                <th>Entrada</th>
+                <th>Porte</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <h2>Animais Adotados</h2>
+    <table id="adotadosTable">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Raça</th>
+                <th>Entrada</th>
+                <th>Adoção</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        carregarTabelas();
+
+        document.getElementById('cadastroForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            salvarAnimal();
+        });
+
+        document.getElementById('btn-cancelar').addEventListener('click', cancelarEdicao);
+    });
+
+    function formatarDataParaInput(data) {
+        if (!data) return '';
+        return new Date(data).toISOString().split('T')[0];
+    }
+
+    function formatarDataParaTabela(data) {
+        if (!data) return 'N/A';
+        return new Date(data).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+    }
+
+    function carregarTabelas() {
+        carregarNaoAdotados();
+        carregarAdotados();
+    }
+
+    async function carregarNaoAdotados() {
+        const response = await fetch('/api/cachorros/nao-adotados');
+        const data = await response.json();
+        const tableBody = document.querySelector('#naoAdotadosTable tbody');
+        tableBody.innerHTML = '';
+        data.forEach(animal => {
+            tableBody.innerHTML += `<tr>
+                <td>${animal.nomeProvisorio}</td>
+                <td>${animal.idadeEstimada}</td>
+                <td>${animal.raca}</td>
+                <td>${formatarDataParaTabela(animal.dataEntrada)}</td>
+                <td>${animal.porte}</td>
+                <td>
+                    <button class="btn-adotar" onclick="adotarAnimal(${animal.id})">Adotar</button>
+                    <button class="btn-editar" onclick="editarAnimal(${animal.id})">Editar</button>
+                    <button class="btn-excluir" onclick="excluirAnimal(${animal.id})">Excluir</button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    async function carregarAdotados() {
+        const response = await fetch('/api/cachorros/adotados');
+        const data = await response.json();
+        const tableBody = document.querySelector('#adotadosTable tbody');
+        tableBody.innerHTML = '';
+        data.forEach(animal => {
+            tableBody.innerHTML += `<tr>
+                <td>${animal.nomeProvisorio}</td>
+                <td>${animal.raca}</td>
+                <td>${formatarDataParaTabela(animal.dataEntrada)}</td>
+                <td>${formatarDataParaTabela(animal.dataAdocao)}</td>
+                <td>
+                    <button class="btn-editar" onclick="editarAnimal(${animal.id})">Editar</button>
+                    <button class="btn-excluir" onclick="excluirAnimal(${animal.id})">Excluir</button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    async function salvarAnimal() {
+        const id = document.getElementById('animalId').value;
+        const url = id ? `/api/cachorros/${id}` : '/api/cachorros';
+        const method = id ? 'PUT' : 'POST';
+
+        const animalData = {
+            nomeProvisorio: document.getElementById('nomeProvisorio').value,
+            idadeEstimada: document.getElementById('idadeEstimada').value,
+            raca: document.getElementById('raca').value,
+            dataEntrada: document.getElementById('dataEntrada').value,
+            porte: document.getElementById('porte').value,
+            condicoesChegada: document.getElementById('condicoesChegada').value,
+            nomeRecebedor: document.getElementById('nomeRecebedor').value,
+        };
+
+        const response = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(animalData),
+        });
+
+        if (response.ok) {
+            alert(`Animal ${id ? 'atualizado' : 'cadastrado'} com sucesso!`);
+            cancelarEdicao(); // Limpa o formulário e recarrega as tabelas
+        } else {
+            alert('Erro ao salvar animal.');
+        }
+    }
+
+    async function editarAnimal(id) {
+        const response = await fetch(`/api/cachorros/${id}`);
+        if (!response.ok) {
+            alert('Erro ao buscar dados do animal.');
+            return;
+        }
+        const animal = await response.json();
+
+        document.getElementById('form-title').innerText = 'Editando Animal';
+        document.getElementById('animalId').value = animal.id;
+        document.getElementById('nomeProvisorio').value = animal.nomeProvisorio;
+        document.getElementById('idadeEstimada').value = animal.idadeEstimada;
+        document.getElementById('raca').value = animal.raca;
+        document.getElementById('dataEntrada').value = formatarDataParaInput(animal.dataEntrada);
+        document.getElementById('porte').value = animal.porte;
+        document.getElementById('condicoesChegada').value = animal.condicoesChegada;
+        document.getElementById('nomeRecebedor').value = animal.nomeRecebedor;
+
+        document.getElementById('btn-salvar').innerText = 'Salvar Alterações';
+        document.getElementById('btn-cancelar').style.display = 'inline-block';
+        window.scrollTo(0, 0); // Rola para o topo para ver o formulário
+    }
+
+    function cancelarEdicao() {
+        document.getElementById('form-title').innerText = 'Cadastrar Novo Animal';
+        document.getElementById('cadastroForm').reset();
+        document.getElementById('animalId').value = '';
+        document.getElementById('btn-salvar').innerText = 'Cadastrar';
+        document.getElementById('btn-cancelar').style.display = 'none';
+        carregarTabelas();
+    }
+
+    async function adotarAnimal(id) {
+        if (!confirm('Tem certeza que deseja registrar a adoção deste animal?')) return;
+        const response = await fetch(`/api/cachorros/${id}/adotar`, { method: 'PUT' });
+        if (response.ok) {
+            alert('Adoção registrada com sucesso!');
+            carregarTabelas();
+        } else {
+            alert('Erro ao registrar adoção.');
+        }
+    }
+
+    async function excluirAnimal(id) {
+        if (!confirm('Tem certeza que deseja excluir este registro? A ação não pode ser desfeita.')) return;
+        const response = await fetch(`/api/cachorros/${id}`, { method: 'DELETE' });
+        if (response.ok) {
+            alert('Registro excluído com sucesso!');
+            carregarTabelas();
+        } else {
+            alert('Erro ao excluir registro.');
+        }
+    }
+</script>
+
+</body>
+</html>
